@@ -1,19 +1,18 @@
-import { useUserContext } from "@/context/AuthContext";
-// import { useGetPitchById } from "@/lib/react-query/queriesAndMutations";
+import { useUserContext } from "@/context/userContext";
 import { formatDate } from "@/lib/utils";
 import { Models } from "appwrite";
-// import { Loader } from "lucide-react";
 import { Link } from "react-router-dom";
 import PitchStats from "./PitchStats";
 
 type PitchCardProps = {
   pitch: Models.Document;
 };
+
 const PitchCard = ({ pitch }: PitchCardProps) => {
   const { user } = useUserContext();
-  // const { id } = useParams();
-  //const { isPending } = useGetPitchById(id || "");
-  if (!pitch.creator) return;
+
+  if (!pitch.creator) return null;
+
   return (
     <div className="post-card">
       <div className="flex-between">
@@ -21,11 +20,11 @@ const PitchCard = ({ pitch }: PitchCardProps) => {
           <Link to={`/profile/${pitch.creator.$id}`}>
             <img
               src={
-                pitch?.creator?.imageUrl ||
-                "/public/assets/icons/profile-placeholder.svg"
+                pitch.creator.imageUrl ||
+                "/assets/icons/profile-placeholder.svg"
               }
               alt="creator"
-              className="rounded-full w-12 lg:h-12"
+              className="rounded-full w-12 h-12 object-cover"
             />
           </Link>
           <div className="flex flex-col">
@@ -36,7 +35,7 @@ const PitchCard = ({ pitch }: PitchCardProps) => {
               </p>
               -
               <p className="subtle-semibold lg:small-regular">
-                {pitch.Location}
+                {pitch.location}
               </p>
             </div>
           </div>
@@ -45,39 +44,30 @@ const PitchCard = ({ pitch }: PitchCardProps) => {
           to={`/update-pitch/${pitch.$id}`}
           className={`${user.id !== pitch.creator.$id && "hidden"}`}
         >
-          <img
-            src="/public/assets/icons/edit.svg"
-            alt="edit"
-            width={20}
-            height={20}
-          />
+          <img src="/assets/icons/edit.svg" alt="edit" width={20} height={20} />
         </Link>
       </div>
-      <Link to={`/pitch/${pitch.$id}`}>
-        <div className="small-medium lg:base-medium py-5">
+
+      <div className="small-medium lg:base-medium py-5">
+        <Link to={`/pitch/${pitch.$id}`}>
           <p>{pitch.caption}</p>
-          <ul>
-            {pitch.type.map((type: string) => (
-              <li key={type} className="text-light-3">
-                #{type}
-              </li>
-            ))}
-          </ul>
-        </div>
-        {
-          // Video element replacing the image
-          <video
-            src={
-              "public/assets/images/WhatsApp Video 2024-04-21 at 12.16.51 PM (1) (1).mp4"
-            }
-            className="post-card_video"
-            controls
-            width="600" // Specified width for video
-            height="340" // Specified height for video
-            poster="https://t4.ftcdn.net/jpg/03/22/82/19/240_F_322821903_AKplDFbaUeYzf6sJpl93O1e3KEXUKStK.jpg" // Poster if video is not yet loaded
-          />
-        }
-      </Link>
+        </Link>
+        <ul className="flex flex-wrap gap-2 mt-2">
+          {(pitch.types ?? []).map((type: string) => (
+            <li key={type} className="text-light-3">
+              #{type}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <video
+        src={pitch.videoUrl}
+        className="post-card_video mb-5 max-w-full rounded-[24px]"
+        controls
+        preload="metadata"
+      />
+
       <PitchStats pitch={pitch} userId={user.id} />
     </div>
   );

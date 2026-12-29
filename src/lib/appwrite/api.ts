@@ -1,7 +1,66 @@
-import { ID, Query } from "appwrite";
+import { ID, Models, Query } from "appwrite";
 
 import { appwriteConfig, account, databases, storage, avatars } from "./config";
-import { IUpdatePitch, INewUser, IUpdateUser, INewPitch } from "@/types";
+import {
+  IUpdatePitch,
+  INewUser,
+  IUpdateUser,
+  INewPitch,
+  INewMessage,
+  Role as UserRole,
+} from "@/types";
+
+const { databaseId } = appwriteConfig;
+
+// ============================================================
+// HELPERS
+// ============================================================
+
+// Upload a file and return its id + a URL that can be used in <img>/<video>
+async function uploadAndGetUrl(file: File) {
+  const uploaded = await storage.createFile(
+    appwriteConfig.storageId,
+    ID.unique(),
+    file
+  );
+  const url = storage.getFileView(appwriteConfig.storageId, uploaded.$id);
+  return { id: uploaded.$id, url: url.toString() };
+}
+
+export async function deleteFile(fileId: string) {
+  try {
+    await storage.deleteFile(appwriteConfig.storageId, fileId);
+  } catch (error) {
+    console.log(error);
+  }
+}
+
+// Pitches store only the creator's id. Swap it for the creator's user document.
+async function withCreators(
+  pitches: Models.Document[]
+): Promise<Models.Document[]> {
+  const ids = [...new Set(pitches.map((p) => p.creator as string))].filter(
+    Boolean
+  );
+  if (ids.length === 0) return pitches;
+
+  const users = await databases.listDocuments(
+    databaseId,
+    appwriteConfig.userCollectionId,
+    [Query.equal("$id", ids), Query.limit(100)]
+  );
+  const byId = new Map(users.documents.map((u) => [u.$id, u]));
+
+  return pitches.map(
+    (p) => ({ ...p, creator: byId.get(p.creator) ?? null } as Models.Document)
+  );
+}
+
+const parseTypes = (types?: string) =>
+  (types || "")
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
 
 // ============================================================
 // AUTH
@@ -9,535 +68,367 @@ import { IUpdatePitch, INewUser, IUpdateUser, INewPitch } from "@/types";
 
 // ============================== SIGN UP
 export async function createUserAccount(user: INewUser) {
-  try {
-    const newAccount = await account.create(
-      ID.unique(),
-      user.email,
-      user.password,
-      user.name
-    );
+  const newAccount = await account.create(
+    ID.unique(),
+    user.email,
+    user.password,
+    user.name
+  );
 
-    if (!newAccount) throw Error;
+  // The profile document can only be written once we have a session
+  await account.createEmailSession(user.email, user.password);
 
-    const avatarUrl = avatars.getInitials(user.name);
-
-    const newUser = await saveUserToDB({
+  return await databases.createDocument(
+    databaseId,
+    appwriteConfig.userCollectionId,
+    ID.unique(),
+    {
       accountId: newAccount.$id,
       name: newAccount.name,
       email: newAccount.email,
       username: user.username,
-      imageUrl: avatarUrl,
-    });
-
-    return newUser;
-  } catch (error) {
-    console.log(error);
-    return error;
-  }
-}
-
-// ============================== SAVE USER TO DB
-export async function saveUserToDB(user: {
-  accountId: string;
-  email: string;
-  name: string;
-  imageUrl: URL;
-  username?: string;
-}) {
-  try {
-    const newUser = await databases.createDocument(
-      appwriteConfig.databaseId,
-      appwriteConfig.userCollectionId,
-      ID.unique(),
-      user
-    );
-
-    return newUser;
-  } catch (error) {
-    console.log(error);
-  }
+      role: user.role,
+      bio: "",
+      imageUrl: avatars.getInitials(user.name).toString(),
+    }
+  );
 }
 
 // ============================== SIGN IN
 export async function signInAccount(user: { email: string; password: string }) {
-  try {
-    const session = await account.createEmailSession(user.email, user.password);
-
-    return session;
-  } catch (error) {
-    console.log(error);
-  }
+  return await account.createEmailSession(user.email, user.password);
 }
 
-// ============================== GET ACCOUNT
-export async function getAccount() {
+// ============================== GET CURRENT USER (profile document)
+export async function getCurrentUser() {
   try {
     const currentAccount = await account.get();
 
-    return currentAccount;
-  } catch (error) {
-    console.log(error);
-  }
-}
-
-// ============================== GET USER
-export async function getCurrentUser() {
-  try {
-    const currentAccount = await getAccount();
-
-    if (!currentAccount) throw Error;
-
-    const currentUser = await databases.listDocuments(
-      appwriteConfig.databaseId,
+    const result = await databases.listDocuments(
+      databaseId,
       appwriteConfig.userCollectionId,
       [Query.equal("accountId", currentAccount.$id)]
     );
 
-    if (!currentUser) throw Error;
-
-    return currentUser.documents[0];
+    return result.documents[0] ?? null;
   } catch (error) {
-    console.log(error);
+    // Not logged in
     return null;
   }
 }
 
 // ============================== SIGN OUT
 export async function signOutAccount() {
-  try {
-    const session = await account.deleteSession("current");
-
-    return session;
-  } catch (error) {
-    console.log(error);
-  }
+  return await account.deleteSession("current");
 }
 
 // ============================================================
-// POSTS
+// PITCHES
 // ============================================================
 
-// ============================== CREATE POST
+// ============================== CREATE PITCH
 export async function createPitch(pitch: INewPitch) {
+  if (!pitch.file || pitch.file.length === 0) {
+    throw new Error("Please add a pitch video");
+  }
+
+  const video = await uploadAndGetUrl(pitch.file[0]);
+
   try {
-    // Upload file to appwrite storage
-    const uploadedFile = await uploadFile(pitch.file[0]);
-
-    if (!uploadedFile) throw Error;
-
-    // Get file url
-    const fileUrl = getFilePreview(uploadedFile.$id);
-    if (!fileUrl) {
-      await deleteFile(uploadedFile.$id);
-      throw Error;
-    }
-
-    // Convert tags into array
-    const types = pitch.types?.replace(/ /g, "").split(",") || [];
-
-    // Create post
     const newPitch = await databases.createDocument(
-      appwriteConfig.databaseId,
+      databaseId,
       appwriteConfig.pitchCollectionId,
       ID.unique(),
       {
         creator: pitch.userId,
         caption: pitch.caption,
-        videoUrl: fileUrl,
-        videoId: uploadedFile.$id,
-        Location: pitch.location,
-        type: types,
+        videoUrl: video.url,
+        videoId: video.id,
+        location: pitch.location,
+        types: parseTypes(pitch.types),
+        likes: [],
       }
     );
-
-    if (!newPitch) {
-      await deleteFile(uploadedFile.$id);
-      throw Error;
-    }
-
     return newPitch;
   } catch (error) {
-    console.log(error);
+    await deleteFile(video.id);
+    throw error;
   }
 }
 
-// ============================== UPLOAD FILE
-export async function uploadFile(file: File) {
-  try {
-    const uploadedFile = await storage.createFile(
-      appwriteConfig.storageId,
-      ID.unique(),
-      file
-    );
+// ============================== GET RECENT PITCHES (also used for search/filter)
+export async function getRecentPitches() {
+  const pitches = await databases.listDocuments(
+    databaseId,
+    appwriteConfig.pitchCollectionId,
+    [Query.orderDesc("$createdAt"), Query.limit(100)]
+  );
 
-    return uploadedFile;
-  } catch (error) {
-    console.log(error);
-  }
+  return { ...pitches, documents: await withCreators(pitches.documents) };
 }
 
-// ============================== GET FILE URL
-export function getFilePreview(fileId: string) {
-  try {
-    const fileUrl = storage.getFilePreview(
-      appwriteConfig.storageId,
-      fileId,
-      2000,
-      2000,
-      "top",
-      100
-    );
-
-    if (!fileUrl) throw Error;
-
-    return fileUrl;
-  } catch (error) {
-    console.log(error);
-  }
+// ============================== GET PITCH BY ID
+export async function getPitchById(pitchId: string) {
+  const pitch = await databases.getDocument(
+    databaseId,
+    appwriteConfig.pitchCollectionId,
+    pitchId
+  );
+  const [withCreator] = await withCreators([pitch]);
+  return withCreator;
 }
 
-// ============================== DELETE FILE
-export async function deleteFile(fileId: string) {
-  try {
-    await storage.deleteFile(appwriteConfig.storageId, fileId);
+// ============================== GET USER'S PITCHES
+export async function getUserPitches(userId: string) {
+  const pitches = await databases.listDocuments(
+    databaseId,
+    appwriteConfig.pitchCollectionId,
+    [Query.equal("creator", userId), Query.orderDesc("$createdAt")]
+  );
 
-    return { status: "ok" };
-  } catch (error) {
-    console.log(error);
-  }
+  return { ...pitches, documents: await withCreators(pitches.documents) };
 }
 
-// ============================== GET POSTS
-export async function searchPitches(searchTerm: string) {
-  try {
-    const pitches = await databases.listDocuments(
-      appwriteConfig.databaseId,
-      appwriteConfig.pitchCollectionId,
-      [Query.search("caption", searchTerm)]
-    );
-
-    if (!pitches) throw Error;
-
-    return pitches;
-  } catch (error) {
-    console.log(error);
-  }
-}
-
-// export async function getInfinitePitches({ pageParam }: { pageParam: number }) {
-//   const queries: any[] = [Query.orderDesc("$updatedAt"), Query.limit(9)];
-
-//   if (pageParam) {
-//     queries.push(Query.cursorAfter(pageParam.toString()));
-//   }
-
-//   try {
-//     const posts = await databases.listDocuments(
-//       appwriteConfig.databaseId,
-//       appwriteConfig.pitchCollectionId,
-//       queries
-//     );
-
-//     if (!posts) throw Error;
-
-//     return posts;
-//   } catch (error) {
-//     console.log(error);
-//   }
-// }
-
-// ============================== GET POST BY ID
-export async function getPitchById(pitchId?: string) {
-  if (!pitchId) throw Error;
-
-  try {
-    const post = await databases.getDocument(
-      appwriteConfig.databaseId,
-      appwriteConfig.pitchCollectionId,
-      pitchId
-    );
-
-    if (!post) throw Error;
-
-    return post;
-  } catch (error) {
-    console.log(error);
-  }
-}
-
-// ============================== UPDATE POST
+// ============================== UPDATE PITCH
 export async function updatePitch(pitch: IUpdatePitch) {
   const hasFileToUpdate = pitch.file.length > 0;
 
+  let videoUrl = pitch.videoUrl;
+  let videoId = pitch.videoId;
+
+  if (hasFileToUpdate) {
+    const video = await uploadAndGetUrl(pitch.file[0]);
+    videoUrl = video.url;
+    videoId = video.id;
+  }
+
   try {
-    let video = {
-      videoUrl: pitch.videoUrl,
-      videoId: pitch.videoId,
-    };
-
-    if (hasFileToUpdate) {
-      // Upload new file to appwrite storage
-      const uploadedFile = await uploadFile(pitch.file[0]);
-      if (!uploadedFile) throw Error;
-
-      // Get new file url
-      const fileUrl = getFilePreview(uploadedFile.$id);
-      if (!fileUrl) {
-        await deleteFile(uploadedFile.$id);
-        throw Error;
-      }
-
-      video = { ...video, videoUrl: fileUrl, videoId: uploadedFile.$id };
-    }
-
-    // Convert tags into array
-    const types = pitch.types?.replace(/ /g, "").split(",") || [];
-
-    //  Update post
-    const updatedPitch = await databases.updateDocument(
-      appwriteConfig.databaseId,
+    const updated = await databases.updateDocument(
+      databaseId,
       appwriteConfig.pitchCollectionId,
       pitch.pitchId,
       {
         caption: pitch.caption,
-        videoUrl: video.videoUrl,
-        videoId: video.videoId,
+        videoUrl,
+        videoId,
         location: pitch.location,
-        types: types,
+        types: parseTypes(pitch.types),
       }
     );
 
-    // Failed to update
-    if (!updatedPitch) {
-      // Delete new file that has been recently uploaded
-      if (hasFileToUpdate) {
-        await deleteFile(video.videoId);
-      }
-
-      // If no new file uploaded, just throw error
-      throw Error;
-    }
-
-    // Safely delete old file after successful update
-    if (hasFileToUpdate) {
-      await deleteFile(pitch.videoId);
-    }
-
-    return updatedPitch;
+    if (hasFileToUpdate) await deleteFile(pitch.videoId);
+    return updated;
   } catch (error) {
-    console.log(error);
+    if (hasFileToUpdate) await deleteFile(videoId);
+    throw error;
   }
 }
 
-// ============================== DELETE POST
-export async function deletePitch(pitchId?: string, videoId?: string) {
-  if (!pitchId || !videoId) return;
-
-  try {
-    const statusCode = await databases.deleteDocument(
-      appwriteConfig.databaseId,
-      appwriteConfig.pitchCollectionId,
-      pitchId
-    );
-
-    if (!statusCode) throw Error;
-
-    await deleteFile(videoId);
-
-    return { status: "Ok" };
-  } catch (error) {
-    console.log(error);
-  }
+// ============================== DELETE PITCH
+export async function deletePitch(pitchId: string, videoId: string) {
+  await databases.deleteDocument(
+    databaseId,
+    appwriteConfig.pitchCollectionId,
+    pitchId
+  );
+  if (videoId) await deleteFile(videoId);
+  return { status: "Ok" };
 }
 
-// ============================== LIKE / UNLIKE POST
+// ============================== LIKE / UNLIKE PITCH
 export async function likePitch(pitchId: string, likesArray: string[]) {
-  try {
-    const updatedPitch = await databases.updateDocument(
-      appwriteConfig.databaseId,
-      appwriteConfig.pitchCollectionId,
-      pitchId,
-      {
-        likes: likesArray,
-      }
-    );
-
-    if (!updatedPitch) throw Error;
-
-    return updatedPitch;
-  } catch (error) {
-    console.log(error);
-  }
-}
-
-// ============================== SAVE POST
-export async function savePitch(pitchId: string, userId: string) {
-  try {
-    const savedPitch = await databases.createDocument(
-      appwriteConfig.databaseId,
-      appwriteConfig.savedCollectionId,
-      ID.unique(),
-      { users: userId, pitch: pitchId }
-    );
-
-    if (!savedPitch) throw Error;
-
-    return savedPitch;
-  } catch (error) {
-    console.log(error);
-  }
-}
-// ============================== DELETE SAVED POST
-export async function deleteSavedPitch(savedRecordId: string) {
-  try {
-    const statusCode = await databases.deleteDocument(
-      appwriteConfig.databaseId,
-      appwriteConfig.savedCollectionId,
-      savedRecordId
-    );
-
-    if (!statusCode) throw Error;
-
-    return { status: "Ok" };
-  } catch (error) {
-    console.log(error);
-  }
-}
-
-// ============================== GET USER'S POST
-export async function getUserPitches(userId?: string) {
-  if (!userId) return;
-
-  try {
-    const post = await databases.listDocuments(
-      appwriteConfig.databaseId,
-      appwriteConfig.pitchCollectionId,
-      [Query.equal("creator", userId), Query.orderDesc("$createdAt")]
-    );
-
-    if (!post) throw Error;
-
-    return post;
-  } catch (error) {
-    console.log(error);
-  }
-}
-
-// ============================== GET POPULAR POSTS (BY HIGHEST LIKE COUNT)
-export async function getRecentPitches() {
-  try {
-    const pitches = await databases.listDocuments(
-      appwriteConfig.databaseId,
-      appwriteConfig.pitchCollectionId,
-      [Query.orderDesc(`$createdAt`), Query.limit(20)]
-    );
-
-    if (!pitches) throw Error;
-
-    return pitches;
-  } catch (error) {
-    console.log(error);
-  }
+  return await databases.updateDocument(
+    databaseId,
+    appwriteConfig.pitchCollectionId,
+    pitchId,
+    { likes: likesArray }
+  );
 }
 
 // ============================================================
-// USER
+// SAVED
+// ============================================================
+
+// ============================== SAVE PITCH
+export async function savePitch(pitchId: string, userId: string) {
+  return await databases.createDocument(
+    databaseId,
+    appwriteConfig.savedCollectionId,
+    ID.unique(),
+    { user: userId, pitch: pitchId }
+  );
+}
+
+// ============================== DELETE SAVED PITCH
+export async function deleteSavedPitch(savedRecordId: string) {
+  await databases.deleteDocument(
+    databaseId,
+    appwriteConfig.savedCollectionId,
+    savedRecordId
+  );
+  return { status: "Ok" };
+}
+
+// ============================== GET SAVE RECORDS OF A USER
+export async function getUserSaves(userId: string) {
+  const saves = await databases.listDocuments(
+    databaseId,
+    appwriteConfig.savedCollectionId,
+    [Query.equal("user", userId), Query.orderDesc("$createdAt"), Query.limit(100)]
+  );
+  return saves.documents;
+}
+
+// ============================== GET SAVED PITCHES (full pitch documents)
+export async function getSavedPitches(userId: string) {
+  const saves = await getUserSaves(userId);
+  const ids = saves.map((s) => s.pitch as string);
+  if (ids.length === 0) return [];
+
+  const pitches = await databases.listDocuments(
+    databaseId,
+    appwriteConfig.pitchCollectionId,
+    [Query.equal("$id", ids), Query.limit(100)]
+  );
+  const withCreator = await withCreators(pitches.documents);
+  const byId = new Map(withCreator.map((p) => [p.$id, p]));
+
+  // keep "most recently saved first" order, skip pitches that were deleted
+  return ids.map((id) => byId.get(id)).filter(Boolean) as Models.Document[];
+}
+
+// ============================================================
+// USERS
 // ============================================================
 
 // ============================== GET USERS
-export async function getUsers(limit?: number) {
-  const queries = [Query.orderDesc("$createdAt")];
+export async function getUsers(role?: UserRole) {
+  const queries = [Query.orderDesc("$createdAt"), Query.limit(100)];
+  if (role) queries.push(Query.equal("role", role));
 
-  if (limit) {
-    queries.push(Query.limit(limit));
-  }
-
-  try {
-    const users = await databases.listDocuments(
-      appwriteConfig.databaseId,
-      appwriteConfig.userCollectionId,
-      queries
-    );
-
-    if (!users) throw Error;
-
-    return users;
-  } catch (error) {
-    console.log(error);
-  }
+  return await databases.listDocuments(
+    databaseId,
+    appwriteConfig.userCollectionId,
+    queries
+  );
 }
 
 // ============================== GET USER BY ID
 export async function getUserById(userId: string) {
-  try {
-    const user = await databases.getDocument(
-      appwriteConfig.databaseId,
-      appwriteConfig.userCollectionId,
-      userId
-    );
-
-    if (!user) throw Error;
-
-    return user;
-  } catch (error) {
-    console.log(error);
-  }
+  return await databases.getDocument(
+    databaseId,
+    appwriteConfig.userCollectionId,
+    userId
+  );
 }
 
 // ============================== UPDATE USER
 export async function updateUser(user: IUpdateUser) {
   const hasFileToUpdate = user.file.length > 0;
+
+  let imageUrl = user.imageUrl;
+  let imageId = user.imageId;
+
+  if (hasFileToUpdate) {
+    const image = await uploadAndGetUrl(user.file[0]);
+    imageUrl = image.url;
+    imageId = image.id;
+  }
+
   try {
-    let image = {
-      imageUrl: user.imageUrl,
-      imageId: user.imageId,
-    };
-
-    if (hasFileToUpdate) {
-      // Upload new file to appwrite storage
-      const uploadedFile = await uploadFile(user.file[0]);
-      if (!uploadedFile) throw Error;
-
-      // Get new file url
-      const fileUrl = getFilePreview(uploadedFile.$id);
-      if (!fileUrl) {
-        await deleteFile(uploadedFile.$id);
-        throw Error;
-      }
-
-      image = { ...image, imageUrl: fileUrl, imageId: uploadedFile.$id };
-    }
-
-    //  Update user
     const updatedUser = await databases.updateDocument(
-      appwriteConfig.databaseId,
+      databaseId,
       appwriteConfig.userCollectionId,
       user.userId,
-      {
-        name: user.name,
-        bio: user.bio,
-        imageUrl: image.imageUrl,
-        imageId: image.imageId,
-      }
+      { name: user.name, bio: user.bio, imageUrl, imageId }
     );
 
-    // Failed to update
-    if (!updatedUser) {
-      // Delete new file that has been recently uploaded
-      if (hasFileToUpdate) {
-        await deleteFile(image.imageId);
-      }
-      // If no new file uploaded, just throw error
-      throw Error;
-    }
-
-    // Safely delete old file after successful update
-    if (user.imageId && hasFileToUpdate) {
-      await deleteFile(user.imageId);
-    }
-
+    if (hasFileToUpdate && user.imageId) await deleteFile(user.imageId);
     return updatedUser;
   } catch (error) {
-    console.log(error);
+    if (hasFileToUpdate) await deleteFile(imageId);
+    throw error;
   }
+}
+
+// ============================================================
+// MESSAGES
+// ============================================================
+
+export const getConversationId = (a: string, b: string) =>
+  [a, b].sort().join("_");
+
+// ============================== SEND MESSAGE
+// NOTE: a browser client can't grant another user access to a document in
+// Appwrite, so messages are readable by any signed-in user (collection-level
+// permission) and only the sender can edit/delete them. The UI only ever shows
+// a user their own conversations. For real privacy, add an Appwrite Function.
+export async function sendMessage({ senderId, receiverId, text }: INewMessage) {
+  await getUserById(receiverId); // make sure the receiver exists
+
+  return await databases.createDocument(
+    databaseId,
+    appwriteConfig.messageCollectionId,
+    ID.unique(),
+    {
+      conversationId: getConversationId(senderId, receiverId),
+      senderId,
+      receiverId,
+      text,
+    }
+  );
+}
+
+// ============================== GET MESSAGES OF ONE CONVERSATION
+export async function getConversation(userId: string, otherId: string) {
+  const result = await databases.listDocuments(
+    databaseId,
+    appwriteConfig.messageCollectionId,
+    [
+      Query.equal("conversationId", getConversationId(userId, otherId)),
+      Query.orderDesc("$createdAt"),
+      Query.limit(200),
+    ]
+  );
+  return result.documents.reverse();
+}
+
+// ============================== GET INBOX (latest message per person)
+export async function getInbox(userId: string) {
+  const [sent, received] = await Promise.all([
+    databases.listDocuments(databaseId, appwriteConfig.messageCollectionId, [
+      Query.equal("senderId", userId),
+      Query.orderDesc("$createdAt"),
+      Query.limit(100),
+    ]),
+    databases.listDocuments(databaseId, appwriteConfig.messageCollectionId, [
+      Query.equal("receiverId", userId),
+      Query.orderDesc("$createdAt"),
+      Query.limit(100),
+    ]),
+  ]);
+
+  const all = [...sent.documents, ...received.documents].sort(
+    (a, b) => +new Date(b.$createdAt) - +new Date(a.$createdAt)
+  );
+
+  const latest = new Map<string, Models.Document>();
+  for (const m of all) {
+    const otherId = m.senderId === userId ? m.receiverId : m.senderId;
+    if (!latest.has(otherId)) latest.set(otherId, m);
+  }
+
+  const otherIds = [...latest.keys()];
+  if (otherIds.length === 0) return [];
+
+  const users = await databases.listDocuments(
+    databaseId,
+    appwriteConfig.userCollectionId,
+    [Query.equal("$id", otherIds), Query.limit(100)]
+  );
+  const byId = new Map(users.documents.map((u) => [u.$id, u]));
+
+  return otherIds
+    .map((id) => ({ user: byId.get(id), lastMessage: latest.get(id)! }))
+    .filter((c) => c.user);
 }

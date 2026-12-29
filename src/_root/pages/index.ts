@@ -7,4 +7,4 @@ export { default as UpdateProfile } from "./UpdateProfile";
 export { default as EditPitch } from "./EditPitch";
 export { default as PitchDetails } from "./PitchDetails";
 export { default as All_Investors } from "./All_Investors";
-export { default as LikedPitches } from "./LikedPitches";
+export { default as Messages } from "./Messages";

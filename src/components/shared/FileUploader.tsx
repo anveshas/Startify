@@ -3,25 +3,31 @@ import { FileWithPath, useDropzone } from "react-dropzone";
 import { Button } from "../ui/button";
 
 type FileUploaderProps = {
-  fieldChange: (FILES: File[]) => void;
-  mediaUrl: string;
+  fieldChange: (files: File[]) => void;
+  mediaUrl?: string;
 };
+
+// Video uploader used by the pitch form
 const FileUploader = ({ fieldChange, mediaUrl }: FileUploaderProps) => {
-  const [file, setFile] = useState<File[]>([]);
-  const [fileUrl, setFileUrl] = useState(mediaUrl);
+  const [fileUrl, setFileUrl] = useState(mediaUrl ?? "");
 
   const onDrop = useCallback(
     (acceptedFiles: FileWithPath[]) => {
-      setFile(acceptedFiles);
+      if (acceptedFiles.length === 0) return;
       fieldChange(acceptedFiles);
       setFileUrl(URL.createObjectURL(acceptedFiles[0]));
     },
-    [file]
+    [fieldChange]
   );
+
   const { getRootProps, getInputProps } = useDropzone({
     onDrop,
+    maxFiles: 1,
+    maxSize: 30_000_000,
     accept: {
-      "video/*": [".mp4 "],
+      "video/mp4": [".mp4"],
+      "video/quicktime": [".mov"],
+      "video/webm": [".webm"],
     },
   });
 
@@ -34,14 +40,14 @@ const FileUploader = ({ fieldChange, mediaUrl }: FileUploaderProps) => {
       {fileUrl ? (
         <>
           <div className="flex flex-1 justify-center w-full p-5 lg:p-10">
-            <video src={fileUrl} autoPlay className="file_uploader-img" />
+            <video src={fileUrl} controls className="file_uploader-img" />
           </div>
-          <p className="file_uploader-label">Click or Drag Media to Replace</p>
+          <p className="file_uploader-label">Click or Drag Video to Replace</p>
         </>
       ) : (
         <div className="file_uploader-box">
           <img
-            src="/public/assets/icons/file-upload.svg"
+            src="/assets/icons/file-upload.svg"
             width={96}
             height={77}
             alt="file-upload"
@@ -49,8 +55,10 @@ const FileUploader = ({ fieldChange, mediaUrl }: FileUploaderProps) => {
           <h3 className="base-medium text-light-2 mb-2 mt-6">
             Drag Video Here
           </h3>
-          <p className="text-light-4 small-regular mb-6">mp4</p>
-          <Button className="shad-button_dark_4">Select from Device</Button>
+          <p className="text-light-4 small-regular mb-6">mp4, mov, webm (max 30MB)</p>
+          <Button type="button" className="shad-button_dark_4">
+            Select from Device
+          </Button>
         </div>
       )}
     </div>

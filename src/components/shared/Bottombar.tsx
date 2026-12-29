@@ -1,10 +1,14 @@
 import { bottombarLinks } from "@/constants";
+import { useUserContext } from "@/context/userContext";
 import { NavLink, useLocation } from "react-router-dom";
 const Bottombar = () => {
   const { pathname } = useLocation();
+  const { user } = useUserContext();
   return (
     <section className="bottom-bar">
-      {bottombarLinks.map((link) => {
+      {bottombarLinks
+        .filter((l) => user.role === "founder" || l.route !== "/create-pitch")
+        .map((link) => {
         const isActive = pathname === link.route;
 
         return (

@@ -1,6 +1,12 @@
 import { Outlet, Navigate } from "react-router-dom";
+import { useUserContext } from "@/context/userContext";
+import Loader from "@/components/shared/Loader";
+
 const AuthLayout = () => {
-  const isAuthenticated = false;
+  const { isAuthenticated, isLoading } = useUserContext();
+
+  if (isLoading) return <Loader />;
+
   return (
     <>
       {isAuthenticated ? (
@@ -14,7 +20,7 @@ const AuthLayout = () => {
             width="50%"
             height="50%"
             className="background-clip hidden xl:block h-screen  object-cover bg-no-repeat"
-            src="/public/assets/images/1.svg"
+            src="/assets/images/1.svg"
           />
         </>
       )}
