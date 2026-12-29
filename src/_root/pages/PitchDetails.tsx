@@ -52,7 +52,7 @@ const PitchDetails = () => {
           variant="ghost"
           className="shad-button_ghost"
         >
-          <img src="/assets/icons/back.svg" alt="back" width={24} height={24} />
+          <img src="assets/icons/back.svg" alt="back" width={24} height={24} />
           <p className="small-medium lg:base-medium">Back</p>
         </Button>
       </div>
@@ -74,7 +74,7 @@ const PitchDetails = () => {
               <img
                 src={
                   pitch.creator.imageUrl ||
-                  "/assets/icons/profile-placeholder.svg"
+                  "assets/icons/profile-placeholder.svg"
                 }
                 alt="creator"
                 className="w-8 h-8 lg:w-12 lg:h-12 rounded-full object-cover"
@@ -100,7 +100,7 @@ const PitchDetails = () => {
                 <>
                   <Link to={`/update-pitch/${pitch.$id}`}>
                     <img
-                      src="/assets/icons/edit.svg"
+                      src="assets/icons/edit.svg"
                       alt="edit"
                       width={24}
                       height={24}
@@ -113,7 +113,7 @@ const PitchDetails = () => {
                     className="post_details-delete_btn"
                   >
                     <img
-                      src="/assets/icons/delete.svg"
+                      src="assets/icons/delete.svg"
                       alt="delete"
                       width={24}
                       height={24}

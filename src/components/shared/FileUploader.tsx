@@ -47,7 +47,7 @@ const FileUploader = ({ fieldChange, mediaUrl }: FileUploaderProps) => {
       ) : (
         <div className="file_uploader-box">
           <img
-            src="/assets/icons/file-upload.svg"
+            src="assets/icons/file-upload.svg"
             width={96}
             height={77}
             alt="file-upload"

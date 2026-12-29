@@ -17,7 +17,7 @@ if (!import.meta.env.VITE_APPWRITE_PROJECT_ID) {
   );
 } else {
   root.render(
-  <BrowserRouter>
+  <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "")}>
     <QueryProvider>
       <AuthProvider>
         <App />

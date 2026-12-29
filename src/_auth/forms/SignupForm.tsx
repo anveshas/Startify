@@ -71,7 +71,7 @@ const SignupForm = () => {
         <img
           height="150px"
           width="150px"
-          src="/assets/images/logo-white.svg"
+          src="assets/images/logo-white.svg"
           alt="logo"
         />
 

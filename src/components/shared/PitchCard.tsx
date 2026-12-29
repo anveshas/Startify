@@ -21,7 +21,7 @@ const PitchCard = ({ pitch }: PitchCardProps) => {
             <img
               src={
                 pitch.creator.imageUrl ||
-                "/assets/icons/profile-placeholder.svg"
+                "assets/icons/profile-placeholder.svg"
               }
               alt="creator"
               className="rounded-full w-12 h-12 object-cover"
@@ -44,7 +44,7 @@ const PitchCard = ({ pitch }: PitchCardProps) => {
           to={`/update-pitch/${pitch.$id}`}
           className={`${user.id !== pitch.creator.$id && "hidden"}`}
         >
-          <img src="/assets/icons/edit.svg" alt="edit" width={20} height={20} />
+          <img src="assets/icons/edit.svg" alt="edit" width={20} height={20} />
         </Link>
       </div>
 

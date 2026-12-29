@@ -13,7 +13,7 @@ const Topbar = () => {
           <img
             width="55px"
             height="55x"
-            src="/assets/images/logo-white.svg"
+            src="assets/images/logo-white.svg"
             alt="logo"
           />
         </Link>
@@ -23,12 +23,12 @@ const Topbar = () => {
             className="shad-button_ghost"
             onClick={() => signOut()}
           >
-            <img src="/assets/icons/logout.svg" alt="logout" />
+            <img src="assets/icons/logout.svg" alt="logout" />
           </Button>
           <Link to={`/profile/${user.id}`} className="flex-center gap-3">
             <img
               src={
-                user.imageUrl || "/assets/icons/profile-placeholder.svg"
+                user.imageUrl || "assets/icons/profile-placeholder.svg"
               }
               alt="profile"
               className="h-8 w-8 rounded-full"

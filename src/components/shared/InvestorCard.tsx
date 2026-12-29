@@ -12,7 +12,7 @@ const InvestorCard = ({ person }: UserCardProps) => {
     <div className="user-card">
       <Link to={`/profile/${person.$id}`} className="flex-center flex-col gap-3">
         <img
-          src={person.imageUrl || "/assets/icons/profile-placeholder.svg"}
+          src={person.imageUrl || "assets/icons/profile-placeholder.svg"}
           alt="profile"
           className="rounded-full w-14 h-14 object-cover"
         />
