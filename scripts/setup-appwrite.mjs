@@ -155,15 +155,17 @@ async function act(description, fn) {
   return result;
 }
 
+// Appwrite (1.x and newer, incl. Cloud) wants every query as a JSON string,
+// e.g. {"method":"limit","values":[100]}. The old "limit(100)" text form is rejected.
+const query = (method, ...values) => JSON.stringify({ method, values });
+
 async function listAll(path, field) {
   const out = [];
   for (let offset = 0; ; offset += 100) {
-    const r = await api(
-      "GET",
-      `${path}?queries[]=${encodeURIComponent("limit(100)")}&queries[]=${encodeURIComponent(
-        `offset(${offset})`
-      )}`
-    );
+    const params = new URLSearchParams();
+    params.append("queries[]", query("limit", 100));
+    params.append("queries[]", query("offset", offset));
+    const r = await api("GET", `${path}?${params}`);
     out.push(...r[field]);
     if (r[field].length < 100) return out;
   }
