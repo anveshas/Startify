@@ -82,7 +82,7 @@ const UpdateProfile = () => {
         >
           <div className="flex items-center gap-4">
             <img
-              src={previewUrl || "/assets/icons/profile-placeholder.svg"}
+              src={previewUrl || "assets/icons/profile-placeholder.svg"}
               alt="profile"
               className="h-24 w-24 rounded-full object-cover"
             />

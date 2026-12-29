@@ -33,7 +33,7 @@ const Profile = () => {
     <div className="profile-container">
       <div className="profile-inner_container">
         <img
-          src={person.imageUrl || "/assets/icons/profile-placeholder.svg"}
+          src={person.imageUrl || "assets/icons/profile-placeholder.svg"}
           alt="profile"
           className="w-28 h-28 lg:h-36 lg:w-36 rounded-full object-cover"
         />

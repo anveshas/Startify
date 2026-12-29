@@ -57,8 +57,8 @@ const PitchStats = ({ pitch, userId }: PitchStatsProps) => {
         <img
           src={
             checkIsLiked(likes, userId)
-              ? "/assets/icons/liked.svg"
-              : "/assets/icons/like.svg"
+              ? "assets/icons/liked.svg"
+              : "assets/icons/like.svg"
           }
           alt="like"
           width={20}
@@ -76,8 +76,8 @@ const PitchStats = ({ pitch, userId }: PitchStatsProps) => {
           <img
             src={
               savedRecord
-                ? "/assets/icons/saved.svg"
-                : "/assets/icons/save.svg"
+                ? "assets/icons/saved.svg"
+                : "assets/icons/save.svg"
             }
             alt="save"
             width={20}

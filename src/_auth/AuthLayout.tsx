@@ -20,7 +20,7 @@ const AuthLayout = () => {
             width="50%"
             height="50%"
             className="background-clip hidden xl:block h-screen  object-cover bg-no-repeat"
-            src="/assets/images/1.svg"
+            src="assets/images/1.svg"
           />
         </>
       )}

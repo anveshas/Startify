@@ -44,7 +44,7 @@ const Inbox = () => {
                 >
                   <img
                     src={
-                      other!.imageUrl || "/assets/icons/profile-placeholder.svg"
+                      other!.imageUrl || "assets/icons/profile-placeholder.svg"
                     }
                     alt="profile"
                     className="w-12 h-12 rounded-full object-cover"
@@ -118,11 +118,11 @@ const Chat = ({ otherId }: { otherId: string }) => {
           className="shad-button_ghost p-0"
           onClick={() => navigate("/messages")}
         >
-          <img src="/assets/icons/back.svg" alt="back" width={24} height={24} />
+          <img src="assets/icons/back.svg" alt="back" width={24} height={24} />
         </Button>
         <Link to={`/profile/${other.$id}`} className="flex items-center gap-3">
           <img
-            src={other.imageUrl || "/assets/icons/profile-placeholder.svg"}
+            src={other.imageUrl || "assets/icons/profile-placeholder.svg"}
             alt="profile"
             className="w-10 h-10 rounded-full object-cover"
           />

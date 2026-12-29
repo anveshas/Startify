@@ -1,0 +1,73 @@
+# Builds the site and deploys it to GitHub Pages on every push to main.
+# Public build-time settings come from the repository *Variables* (not secrets):
+#   Settings > Secrets and variables > Actions > Variables
+# These values end up in the public JavaScript bundle, so never put an API key in them.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      VITE_APPWRITE_URL: ${{ vars.VITE_APPWRITE_URL || 'https://sgp.cloud.appwrite.io/v1' }}
+      VITE_APPWRITE_PROJECT_ID: ${{ vars.VITE_APPWRITE_PROJECT_ID || '6b33a137001410e7bc46' }}
+      VITE_APPWRITE_DATABASE_ID: ${{ vars.VITE_APPWRITE_DATABASE_ID }}
+      VITE_APPWRITE_STORAGE_ID: ${{ vars.VITE_APPWRITE_STORAGE_ID }}
+      VITE_APPWRITE_USER_COLLECTION_ID: ${{ vars.VITE_APPWRITE_USER_COLLECTION_ID }}
+      VITE_APPWRITE_PITCH_COLLECTION_ID: ${{ vars.VITE_APPWRITE_PITCH_COLLECTION_ID }}
+      VITE_APPWRITE_SAVED_COLLECTION_ID: ${{ vars.VITE_APPWRITE_SAVED_COLLECTION_ID }}
+      VITE_APPWRITE_MESSAGE_COLLECTION_ID: ${{ vars.VITE_APPWRITE_MESSAGE_COLLECTION_ID }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check Appwrite settings are present
+        run: |
+          missing=""
+          for v in VITE_APPWRITE_DATABASE_ID VITE_APPWRITE_STORAGE_ID VITE_APPWRITE_USER_COLLECTION_ID VITE_APPWRITE_PITCH_COLLECTION_ID VITE_APPWRITE_SAVED_COLLECTION_ID VITE_APPWRITE_MESSAGE_COLLECTION_ID; do
+            if [ -z "${!v}" ]; then missing="$missing $v"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository variables:$missing. Add them under Settings > Secrets and variables > Actions > Variables (copy the values from your local .env)."
+            exit 1
+          fi
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
