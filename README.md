@@ -1,10 +1,4 @@
-# 🚀 Startify: Empowering Innovation and Investment
-
-Welcome to **Startify** — where innovation meets investment. Startify isn’t just a platform; it’s a **catalyst for collaboration, growth, and groundbreaking ideas**.
-
----
-
-## 🌟 Introduction
+## 🚀 Startify: Empowering Innovation and Investment
 
 **Startify** is designed to streamline the interaction between **startup founders** and **investors**, offering a seamless and dynamic experience. Whether you're pitching the next big idea or searching for your next great investment, Startify is the bridge that connects vision to value.
 
