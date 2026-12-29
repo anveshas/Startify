@@ -2,6 +2,7 @@
 # Build-time settings are read from repository *Variables* (preferred) or, as a
 # fallback, *Secrets* with the same names:
 #   Settings > Secrets and variables > Actions
+# If none is set, the defaults below (the IDs created by scripts/setup-appwrite.mjs) are used.
 # These values end up in the public JavaScript bundle, so never put an API key in them.
 name: Deploy to GitHub Pages
 
@@ -28,12 +29,12 @@ jobs:
     env:
       VITE_APPWRITE_URL: ${{ vars.VITE_APPWRITE_URL || 'https://sgp.cloud.appwrite.io/v1' }}
       VITE_APPWRITE_PROJECT_ID: ${{ vars.VITE_APPWRITE_PROJECT_ID || '6b33a137001410e7bc46' }}
-      VITE_APPWRITE_DATABASE_ID: ${{ vars.VITE_APPWRITE_DATABASE_ID || secrets.VITE_APPWRITE_DATABASE_ID }}
-      VITE_APPWRITE_STORAGE_ID: ${{ vars.VITE_APPWRITE_STORAGE_ID || secrets.VITE_APPWRITE_STORAGE_ID }}
-      VITE_APPWRITE_USER_COLLECTION_ID: ${{ vars.VITE_APPWRITE_USER_COLLECTION_ID || secrets.VITE_APPWRITE_USER_COLLECTION_ID }}
-      VITE_APPWRITE_PITCH_COLLECTION_ID: ${{ vars.VITE_APPWRITE_PITCH_COLLECTION_ID || secrets.VITE_APPWRITE_PITCH_COLLECTION_ID }}
-      VITE_APPWRITE_SAVED_COLLECTION_ID: ${{ vars.VITE_APPWRITE_SAVED_COLLECTION_ID || secrets.VITE_APPWRITE_SAVED_COLLECTION_ID }}
-      VITE_APPWRITE_MESSAGE_COLLECTION_ID: ${{ vars.VITE_APPWRITE_MESSAGE_COLLECTION_ID || secrets.VITE_APPWRITE_MESSAGE_COLLECTION_ID }}
+      VITE_APPWRITE_DATABASE_ID: ${{ vars.VITE_APPWRITE_DATABASE_ID || secrets.VITE_APPWRITE_DATABASE_ID || 'startify' }}
+      VITE_APPWRITE_STORAGE_ID: ${{ vars.VITE_APPWRITE_STORAGE_ID || secrets.VITE_APPWRITE_STORAGE_ID || 'media' }}
+      VITE_APPWRITE_USER_COLLECTION_ID: ${{ vars.VITE_APPWRITE_USER_COLLECTION_ID || secrets.VITE_APPWRITE_USER_COLLECTION_ID || 'users' }}
+      VITE_APPWRITE_PITCH_COLLECTION_ID: ${{ vars.VITE_APPWRITE_PITCH_COLLECTION_ID || secrets.VITE_APPWRITE_PITCH_COLLECTION_ID || 'pitches' }}
+      VITE_APPWRITE_SAVED_COLLECTION_ID: ${{ vars.VITE_APPWRITE_SAVED_COLLECTION_ID || secrets.VITE_APPWRITE_SAVED_COLLECTION_ID || 'saves' }}
+      VITE_APPWRITE_MESSAGE_COLLECTION_ID: ${{ vars.VITE_APPWRITE_MESSAGE_COLLECTION_ID || secrets.VITE_APPWRITE_MESSAGE_COLLECTION_ID || 'messages' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
