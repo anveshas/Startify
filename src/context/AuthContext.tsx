@@ -1,45 +1,32 @@
 import { getCurrentUser } from "@/lib/appwrite/api";
-import { IContextType, IUser } from "@/types";
-import { createContext, useContext, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-export const INITIAL_USER = {
-  id: "",
-  name: "",
-  username: "",
-  email: "",
-  imageUrl: "",
-  Description: "",
-};
-const INITIAL_STATE = {
-  user: INITIAL_USER,
-  isLoading: false,
-  isAuthenticated: false,
-  setUser: () => {},
-  setIsAuthenticated: () => {},
-  checkAuthUser: async () => false as boolean,
-};
-const AuthContext = createContext<IContextType>(INITIAL_STATE);
+import { IUser } from "@/types";
+import { useEffect, useState } from "react";
+import { AuthContext, INITIAL_USER } from "./userContext";
+
 const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<IUser>(INITIAL_USER);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
-  const navigate = useNavigate();
   const checkAuthUser = async () => {
     try {
-      const currentAccount = await getCurrentUser();
-      if (currentAccount) {
+      const currentUser = await getCurrentUser();
+      if (currentUser) {
         setUser({
-          id: currentAccount.$id,
-          name: currentAccount.name,
-          username: currentAccount.username,
-          email: currentAccount.email,
-          imageUrl: currentAccount.imageUrl,
-          Description: currentAccount.description,
+          id: currentUser.$id,
+          accountId: currentUser.accountId,
+          name: currentUser.name,
+          username: currentUser.username,
+          email: currentUser.email,
+          imageUrl: currentUser.imageUrl,
+          bio: currentUser.bio ?? "",
+          role: currentUser.role === "investor" ? "investor" : "founder",
         });
         setIsAuthenticated(true);
         return true;
       }
+      setUser(INITIAL_USER);
+      setIsAuthenticated(false);
       return false;
     } catch (error) {
       console.log(error);
@@ -48,14 +35,12 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       setIsLoading(false);
     }
   };
+
+  // Restore the session after a page refresh
   useEffect(() => {
-    if (
-      localStorage.getItem("cookieFallback") === "[]" ||
-      localStorage.getItem("cookieFallback") === null
-    )
-      navigate("/sign-in");
     checkAuthUser();
   }, []);
+
   const value = {
     user,
     setUser,
@@ -69,4 +54,3 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 };
 
 export default AuthProvider;
-export const useUserContext = () => useContext(AuthContext);

@@ -20,6 +20,11 @@ export const sidebarLinks = [
     label: "Saved",
   },
   {
+    imgURL: "/assets/icons/chat.svg",
+    route: "/messages",
+    label: "Messages",
+  },
+  {
     imgURL: "/assets/icons/gallery-add.svg",
     route: "/create-pitch",
     label: "Upload Pitch",
@@ -41,6 +46,11 @@ export const bottombarLinks = [
     imgURL: "/assets/icons/bookmark.svg",
     route: "/saved",
     label: "Saved",
+  },
+  {
+    imgURL: "/assets/icons/chat.svg",
+    route: "/messages",
+    label: "Messages",
   },
   {
     imgURL: "/assets/icons/gallery-add.svg",

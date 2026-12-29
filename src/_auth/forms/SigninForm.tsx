@@ -18,7 +18,7 @@ import { useToast } from "@/components/ui/use-toast";
 
 import { useSignInAccount } from "@/lib/react-query/queriesAndMutations";
 import { SigninValidation } from "@/lib/validation";
-import { useUserContext } from "@/context/AuthContext";
+import { useUserContext } from "@/context/userContext";
 
 const SigninForm = () => {
   const { toast } = useToast();
@@ -35,23 +35,15 @@ const SigninForm = () => {
 
   // Queries
 
-  const { mutateAsync: signInAccount } = useSignInAccount();
+  const { mutateAsync: signInAccount, isPending: isSigningIn } = useSignInAccount();
 
   // Handler
   const handleSignup = async (user: z.infer<typeof SigninValidation>) => {
     try {
-      const session = await signInAccount({
+      await signInAccount({
         email: user.email,
         password: user.password,
       });
-
-      if (!session) {
-        toast({ title: "Sign in failed.Please try again." });
-
-        navigate("/sign-in");
-
-        return;
-      }
 
       const isLoggedIn = await checkAuthUser();
 
@@ -65,7 +57,10 @@ const SigninForm = () => {
         return;
       }
     } catch (error) {
-      console.log({ error });
+      toast({
+        title: "Sign in failed",
+        description: (error as Error).message,
+      });
     }
   };
 
@@ -97,7 +92,7 @@ const SigninForm = () => {
               <FormItem>
                 <FormLabel className="shad-form_label">Email</FormLabel>
                 <FormControl>
-                  <Input type="text" className="shad-input" {...field} />
+                  <Input type="email" className="shad-input" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -119,7 +114,7 @@ const SigninForm = () => {
           />
 
           <Button type="submit" className="shad-button_primary">
-            {isUserLoading ? (
+            {isSigningIn || isUserLoading ? (
               <div className="flex-center gap-2">
                 <Loader /> Loading...
               </div>

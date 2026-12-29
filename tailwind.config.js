@@ -1,5 +1,4 @@
 /** @type {import('tailwindcss').Config} */
-const defaultTheme = import("tailwindcss/defaultTheme");
 
 module.exports = {
   darkMode: ["class"],

@@ -8,6 +8,7 @@ import {
   EditPitch,
   Explore,
   Home,
+  Messages,
   PitchDetails,
   Profile,
   Saved,
@@ -32,10 +33,12 @@ const App = () => {
           <Route path="/explore" element={<Explore />} />
           <Route path="/saved" element={<Saved />} />
           <Route path="/all-investors" element={<All_Investors />} />
+          <Route path="/messages" element={<Messages />} />
+          <Route path="/messages/:id" element={<Messages />} />
           <Route path="/create-pitch" element={<CreatePitch />} />
           <Route path="/update-pitch/:id" element={<EditPitch />} />
           <Route path="/pitch/:id" element={<PitchDetails />} />
-          <Route path="/profile/:id/*" element={<Profile />} />
+          <Route path="/profile/:id" element={<Profile />} />
           <Route path="/update-profile/:id" element={<UpdateProfile />} />
         </Route>
       </Routes>

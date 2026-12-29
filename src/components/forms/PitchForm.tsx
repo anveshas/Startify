@@ -14,18 +14,22 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "../ui/textarea";
 import FileUploader from "../shared/FileUploader";
 import { PitchValidation } from "@/lib/validation";
-import { useUserContext } from "@/context/AuthContext";
+import { useUserContext } from "@/context/userContext";
 import { useToast } from "../ui/use-toast";
 import { useNavigate } from "react-router-dom";
-import { useCreatePitch } from "@/lib/react-query/queriesAndMutations";
+import {
+  useCreatePitch,
+  useUpdatePitch,
+} from "@/lib/react-query/queriesAndMutations";
 import { Models } from "appwrite";
 type PitchFormProps = {
   pitch?: Models.Document;
   action: "Create" | "Update";
 };
 
-const PitchForm = ({ pitch }: PitchFormProps) => {
-  const { mutateAsync: createPitch } = useCreatePitch();
+const PitchForm = ({ pitch, action }: PitchFormProps) => {
+  const { mutateAsync: createPitch, isPending: isCreating } = useCreatePitch();
+  const { mutateAsync: updatePitch, isPending: isUpdating } = useUpdatePitch();
   const { user } = useUserContext();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -36,22 +40,39 @@ const PitchForm = ({ pitch }: PitchFormProps) => {
       caption: pitch ? pitch?.caption : "",
       file: [],
       location: pitch ? pitch?.location : "",
-      types: pitch ? pitch.types.join(",") : "",
+      types: pitch ? (pitch.types ?? []).join(",") : "",
     },
   });
 
-  // 2. Define a submit handler.
   async function onSubmit(values: z.infer<typeof PitchValidation>) {
-    const newPitch = await createPitch({
-      ...values,
-      userId: user.id,
-    });
-    if (!newPitch) {
+    try {
+      if (action === "Update" && pitch) {
+        await updatePitch({
+          ...values,
+          pitchId: pitch.$id,
+          videoId: pitch.videoId,
+          videoUrl: pitch.videoUrl,
+          file: values.file ?? [],
+        });
+        toast({ title: "Pitch updated" });
+        navigate(`/pitch/${pitch.$id}`);
+        return;
+      }
+
+      if (!values.file || values.file.length === 0) {
+        toast({ title: "Please add a pitch video" });
+        return;
+      }
+
+      await createPitch({ ...values, userId: user.id });
+      toast({ title: "Pitch uploaded" });
+      navigate("/");
+    } catch (error) {
       toast({
-        title: "Please try Again!",
+        title: "Something went wrong",
+        description: (error as Error).message,
       });
     }
-    navigate("/");
   }
 
   return (
@@ -82,11 +103,11 @@ const PitchForm = ({ pitch }: PitchFormProps) => {
           name="file"
           render={({ field }) => (
             <FormItem>
-              <FormLabel className="shad-form_label">Add Video</FormLabel>
+              <FormLabel className="shad-form_label">Add Video (mp4, up to 30MB)</FormLabel>
               <FormControl>
                 <FileUploader
                   fieldChange={field.onChange}
-                  mediaUrl={pitch?.imageUrl}
+                  mediaUrl={pitch?.videoUrl}
                 />
               </FormControl>
 
@@ -130,14 +151,18 @@ const PitchForm = ({ pitch }: PitchFormProps) => {
           )}
         />
         <div className="flex gap-4 items-center justify-end">
-          <Button type="button" className="shad-button_dark_4">
+          <Button
+            type="button"
+            className="shad-button_dark_4"
+            onClick={() => navigate(-1)}
+          >
             Cancel
           </Button>
           <Button
             type="submit"
             className="shad-button_primary whitespace-nowrap"
           >
-            Submit
+            {isCreating || isUpdating ? "Uploading..." : "Submit"}
           </Button>
         </div>
       </form>

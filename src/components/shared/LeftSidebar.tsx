@@ -1,21 +1,14 @@
-import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { Button } from "../ui/button";
 import { useSignOutAccount } from "@/lib/react-query/queriesAndMutations";
-import { useEffect } from "react";
-import { useUserContext } from "@/context/AuthContext";
+import { useUserContext } from "@/context/userContext";
 import { sidebarLinks } from "@/constants";
 import { INavLink } from "@/types";
 
 const LeftSidebar = () => {
   const { pathname } = useLocation();
-  const { mutate: signOut, isSuccess } = useSignOutAccount();
-  const navigate = useNavigate();
+  const { mutate: signOut } = useSignOutAccount();
   const { user } = useUserContext();
-  useEffect(() => {
-    if (isSuccess) {
-      navigate(0);
-    }
-  }, [isSuccess]);
 
   return (
     <nav className="leftsidebar">
@@ -24,14 +17,14 @@ const LeftSidebar = () => {
           <img
             width="100px"
             height="60x"
-            src="/public/assets/images/logo-white.svg"
+            src="/assets/images/logo-white.svg"
             alt="logo"
           />
         </Link>
         <Link to={`/profile/${user.id}`} className="flex gap-3 items-center">
           <img
             src={
-              user.imageUrl || "/public/assets/icons/profile-placeholder.svg"
+              user.imageUrl || "/assets/icons/profile-placeholder.svg"
             }
             alt="profile"
             className="h-14 w-14 rounded-full"
@@ -42,7 +35,9 @@ const LeftSidebar = () => {
           </div>
         </Link>
         <ul className="flex flex-col gap-6">
-          {sidebarLinks.map((link: INavLink) => {
+          {sidebarLinks
+            .filter((l) => user.role === "founder" || l.route !== "/create-pitch")
+            .map((link: INavLink) => {
             const isActive = pathname === link.route;
 
             return (
@@ -75,7 +70,7 @@ const LeftSidebar = () => {
         className="shad-button_ghost"
         onClick={() => signOut()}
       >
-        <img src="/public/assets/icons/logout.svg" alt="logout" />
+        <img src="/assets/icons/logout.svg" alt="logout" />
         <p className="small-medium lg:base-medium">Logout</p>
       </Button>
     </nav>

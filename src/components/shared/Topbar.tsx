@@ -1,18 +1,11 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Button } from "../ui/button";
 import { useSignOutAccount } from "@/lib/react-query/queriesAndMutations";
-import { useEffect } from "react";
-import { useUserContext } from "@/context/AuthContext";
+import { useUserContext } from "@/context/userContext";
 
 const Topbar = () => {
-  const { mutate: signOut, isSuccess } = useSignOutAccount();
-  const navigate = useNavigate();
+  const { mutate: signOut } = useSignOutAccount();
   const { user } = useUserContext();
-  useEffect(() => {
-    if (isSuccess) {
-      navigate(0);
-    }
-  }, [isSuccess]);
   return (
     <section className="topbar">
       <div className="flex-between py-4 px-5">
@@ -20,7 +13,7 @@ const Topbar = () => {
           <img
             width="55px"
             height="55x"
-            src="/public/assets/images/logo-white.svg"
+            src="/assets/images/logo-white.svg"
             alt="logo"
           />
         </Link>
@@ -30,12 +23,12 @@ const Topbar = () => {
             className="shad-button_ghost"
             onClick={() => signOut()}
           >
-            <img src="/public/assets/icons/logout.svg" alt="logout" />
+            <img src="/assets/icons/logout.svg" alt="logout" />
           </Button>
           <Link to={`/profile/${user.id}`} className="flex-center gap-3">
             <img
               src={
-                user.imageUrl || "/public/assets/icons/profile-placeholder.svg"
+                user.imageUrl || "/assets/icons/profile-placeholder.svg"
               }
               alt="profile"
               className="h-8 w-8 rounded-full"

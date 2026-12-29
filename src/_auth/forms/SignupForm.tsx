@@ -16,12 +16,9 @@ import { Button } from "@/components/ui/button";
 import Loader from "@/components/shared/Loader";
 import { useToast } from "@/components/ui/use-toast";
 
-import {
-  useCreateUserAccount,
-  useSignInAccount,
-} from "@/lib/react-query/queriesAndMutations";
+import { useCreateUserAccount } from "@/lib/react-query/queriesAndMutations";
 import { SignupValidation } from "@/lib/validation";
-import { useUserContext } from "@/context/AuthContext";
+import { useUserContext } from "@/context/userContext";
 
 const SignupForm = () => {
   const { toast } = useToast();
@@ -35,39 +32,19 @@ const SignupForm = () => {
       username: "",
       email: "",
       password: "",
-      aadhar: "",
+      role: "founder",
     },
   });
 
   // Queries
   const { mutateAsync: createUserAccount, isPending: isCreatingAccount } =
     useCreateUserAccount();
-  const { mutateAsync: signInAccount, isPending: isSigningInUser } =
-    useSignInAccount();
-
+  
   // Handler
   const handleSignup = async (user: z.infer<typeof SignupValidation>) => {
     try {
-      const newUser = await createUserAccount(user);
-
-      if (!newUser) {
-        toast({ title: "Sign Up failed. Please try again." });
-
-        return;
-      }
-
-      const session = await signInAccount({
-        email: user.email,
-        password: user.password,
-      });
-
-      if (!session) {
-        toast({ title: "Something went wrong. Please login your new account" });
-
-        navigate("/sign-in");
-
-        return;
-      }
+      // creates the account, logs in and saves the profile document
+      await createUserAccount(user);
 
       const isLoggedIn = await checkAuthUser();
 
@@ -81,7 +58,10 @@ const SignupForm = () => {
         return;
       }
     } catch (error) {
-      console.log({ error });
+      toast({
+        title: "Sign Up failed",
+        description: (error as Error).message,
+      });
     }
   };
 
@@ -141,7 +121,7 @@ const SignupForm = () => {
               <FormItem>
                 <FormLabel className="shad-form_label">Email</FormLabel>
                 <FormControl>
-                  <Input type="text" className="shad-input" {...field} />
+                  <Input type="email" className="shad-input" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -164,12 +144,27 @@ const SignupForm = () => {
 
           <FormField
             control={form.control}
-            name="aadhar"
+            name="role"
             render={({ field }) => (
               <FormItem>
-                <FormLabel className="shad-form_label">Aadhar</FormLabel>
+                <FormLabel className="shad-form_label">I am a</FormLabel>
                 <FormControl>
-                  <Input type="text" className="shad-input" {...field} />
+                  <div className="flex gap-3">
+                    {(["founder", "investor"] as const).map((role) => (
+                      <Button
+                        key={role}
+                        type="button"
+                        onClick={() => field.onChange(role)}
+                        className={`flex-1 capitalize ${
+                          field.value === role
+                            ? "shad-button_primary"
+                            : "shad-button_dark_4"
+                        }`}
+                      >
+                        {role}
+                      </Button>
+                    ))}
+                  </div>
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -177,7 +172,7 @@ const SignupForm = () => {
           />
 
           <Button type="submit" className="shad-button_primary">
-            {isCreatingAccount || isSigningInUser || isUserLoading ? (
+            {isCreatingAccount || isUserLoading ? (
               <div className="flex-center gap-2">
                 <Loader /> Loading...
               </div>
