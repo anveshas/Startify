@@ -1,6 +1,7 @@
 # Builds the site and deploys it to GitHub Pages on every push to main.
-# Public build-time settings come from the repository *Variables* (not secrets):
-#   Settings > Secrets and variables > Actions > Variables
+# Build-time settings are read from repository *Variables* (preferred) or, as a
+# fallback, *Secrets* with the same names:
+#   Settings > Secrets and variables > Actions
 # These values end up in the public JavaScript bundle, so never put an API key in them.
 name: Deploy to GitHub Pages
 
@@ -27,12 +28,12 @@ jobs:
     env:
       VITE_APPWRITE_URL: ${{ vars.VITE_APPWRITE_URL || 'https://sgp.cloud.appwrite.io/v1' }}
       VITE_APPWRITE_PROJECT_ID: ${{ vars.VITE_APPWRITE_PROJECT_ID || '6b33a137001410e7bc46' }}
-      VITE_APPWRITE_DATABASE_ID: ${{ vars.VITE_APPWRITE_DATABASE_ID }}
-      VITE_APPWRITE_STORAGE_ID: ${{ vars.VITE_APPWRITE_STORAGE_ID }}
-      VITE_APPWRITE_USER_COLLECTION_ID: ${{ vars.VITE_APPWRITE_USER_COLLECTION_ID }}
-      VITE_APPWRITE_PITCH_COLLECTION_ID: ${{ vars.VITE_APPWRITE_PITCH_COLLECTION_ID }}
-      VITE_APPWRITE_SAVED_COLLECTION_ID: ${{ vars.VITE_APPWRITE_SAVED_COLLECTION_ID }}
-      VITE_APPWRITE_MESSAGE_COLLECTION_ID: ${{ vars.VITE_APPWRITE_MESSAGE_COLLECTION_ID }}
+      VITE_APPWRITE_DATABASE_ID: ${{ vars.VITE_APPWRITE_DATABASE_ID || secrets.VITE_APPWRITE_DATABASE_ID }}
+      VITE_APPWRITE_STORAGE_ID: ${{ vars.VITE_APPWRITE_STORAGE_ID || secrets.VITE_APPWRITE_STORAGE_ID }}
+      VITE_APPWRITE_USER_COLLECTION_ID: ${{ vars.VITE_APPWRITE_USER_COLLECTION_ID || secrets.VITE_APPWRITE_USER_COLLECTION_ID }}
+      VITE_APPWRITE_PITCH_COLLECTION_ID: ${{ vars.VITE_APPWRITE_PITCH_COLLECTION_ID || secrets.VITE_APPWRITE_PITCH_COLLECTION_ID }}
+      VITE_APPWRITE_SAVED_COLLECTION_ID: ${{ vars.VITE_APPWRITE_SAVED_COLLECTION_ID || secrets.VITE_APPWRITE_SAVED_COLLECTION_ID }}
+      VITE_APPWRITE_MESSAGE_COLLECTION_ID: ${{ vars.VITE_APPWRITE_MESSAGE_COLLECTION_ID || secrets.VITE_APPWRITE_MESSAGE_COLLECTION_ID }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -44,7 +45,7 @@ jobs:
             if [ -z "${!v}" ]; then missing="$missing $v"; fi
           done
           if [ -n "$missing" ]; then
-            echo "::error::Missing repository variables:$missing. Add them under Settings > Secrets and variables > Actions > Variables (copy the values from your local .env)."
+            echo "::error::Missing repository variables/secrets:$missing. Add them under Settings > Secrets and variables > Actions (Variables tab preferred) (copy the values from your local .env)."
             exit 1
           fi
 
